@@ -170,18 +170,18 @@ outage_2025 = [
     item
     for item in outage_items
     if item["type"] == "CSV"
-    and item["name"].startswith("2025_")
+    and item["name"].startswith("2026_")
 ]
 
 
 print("\n" + "=" * 70)
-print("2025 OUTAGE FILES")
+print("2026 OUTAGE FILES")
 print("=" * 70)
 
 for item in outage_2025:
     print(item["name"])
 
-print(f"\nNumber of 2025 outage files found: {len(outage_2025)}")
+print(f"\nNumber of 2026 outage files found: {len(outage_2025)}")
 
 if len(outage_2025) != 12:
     raise ValueError(
@@ -308,7 +308,7 @@ os.makedirs(
 # =========================================================
 
 print("\n" + "=" * 70)
-print("DOWNLOADING 2025 OUTAGE DATA")
+print("DOWNLOADING 2026 OUTAGE DATA")
 print("=" * 70)
 
 outage_dfs = []
@@ -369,7 +369,7 @@ print(
 
 outage_output = os.path.join(
     OUTPUT_FOLDER,
-    "ENTSOE_2025_Outages_15.1_ABCD.csv"
+    "ENTSOE_2026_Outages_15.1_ABCD.csv"
 )
 
 outage_2025_df.to_csv(
@@ -378,7 +378,7 @@ outage_2025_df.to_csv(
 )
 
 print(
-    f"\n2025 outage data saved to:\n"
+    f"\n2026 outage data saved to:\n"
     f"{outage_output}"
 )
 

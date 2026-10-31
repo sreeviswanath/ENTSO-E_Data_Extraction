@@ -3,15 +3,15 @@ from pathlib import Path
 
 output_folder = Path("ENTSOE_Output")
 output_folder.mkdir(parents=True, exist_ok=True)
+# =========================================================================================================
+# ENTSOE OUTAGES DATA PREPROCESSING
+# =========================================================================================================
 
-# ===============================================
 # 1. Loading the data
-# ===============================================
 
 df_outages = pd.read_csv("ENTSOE_2025_Data\ENTSOE_2025_Outages_15.1_ABCD.csv")
 print("=========== Outages data loaded successfully..... ==========")
 # print(df_outages.info())
-
 
 # ===============================================
 # 2. Cleaning the data
@@ -238,6 +238,9 @@ df_units_fill.loc[
 df_units_fill = df_units_fill.dropna(
     subset=["ValidityPeriodStart(UTC)", "ValidityPeriodEnd(UTC)"]
 ).copy()
+
+df_units_fill["ValidityPeriodStart(UTC)"] = df_units_fill["ValidityPeriodStart(UTC)"].dt.floor("h")
+df_units_fill["ValidityPeriodEnd(UTC)"] = df_units_fill["ValidityPeriodEnd(UTC)"].dt.floor("h")
 
 start_date = df_pivot["DateTime"].min()
 end_date = df_pivot["DateTime"].max()
@@ -543,7 +546,7 @@ df_af = df_available.merge(
 df_af["AF_Percent"] = (
     df_af["AvailableCapacity_MW"]
     .div(df_af["InstalledCapacity_MW"].where(df_af["InstalledCapacity_MW"] > 0))
-    .mul(100).round(2)
+    .round(3)
 )
 
 
@@ -570,167 +573,3 @@ df_af_final.to_csv(
 print("\n======&&&&& Availability Factor saved to ENTSOE_2025_Daily_Availability_Factor.csv\n")
 print(df_af_final.head())
 print("Final AF shape:", df_af_final.shape)
-
-# df_available = df_final.copy()
-# # Convert daily available capacity from wide to long format
-# df_available = df_available.melt(
-#     id_vars="DateTime",
-#     var_name="Fuel_Area",
-#     value_name="AvailableCapacity_MW"
-# )
-
-# # Split column name into fuel type and area code
-# df_available[["GenerationUnitType", "AreaMapCode"]] = (
-#     df_available["Fuel_Area"].str.rsplit("_", n=1, expand=True)
-# )
-
-# df_available["DateTime"] = pd.to_datetime(
-#     df_available["DateTime"]
-# ).dt.date
-
-
-# # Select the required installed-capacity columns
-# df_installed = df_units[
-#     [
-#         "GenerationUnitCode",
-#         "GenerationUnitInstalledCapacity[MW]",
-#         "AreaMapCode",
-#         "GenerationUnitType",
-#         "ValidityPeriodStart(UTC)",
-#         "ValidityPeriodEnd(UTC)"
-#     ]
-# ].copy()
-
-# # Convert validity dates to Amsterdam local dates
-# for col in ["ValidityPeriodStart(UTC)", "ValidityPeriodEnd(UTC)"]:
-#     df_installed[col] = (
-#         pd.to_datetime(df_installed[col], utc=True)
-#         .dt.tz_convert("Europe/Amsterdam")
-#         .dt.date
-#     )
-
-# # Keep records that overlap 2025
-# year_start = pd.Timestamp("2025-01-01").date()
-# year_end = pd.Timestamp("2025-12-31").date()
-
-# df_installed = df_installed[
-#     (df_installed["ValidityPeriodStart(UTC)"] <= year_end) &
-#     (
-#         df_installed["ValidityPeriodEnd(UTC)"].isna() |
-#         (df_installed["ValidityPeriodEnd(UTC)"] >= year_start)
-#     )
-# ].copy()
-
-# # Restrict validity dates to 2025
-# df_installed["StartDate"] = df_installed[
-#     "ValidityPeriodStart(UTC)"
-# ].apply(lambda x: max(x, year_start))
-
-# df_installed["EndDate"] = df_installed[
-#     "ValidityPeriodEnd(UTC)"
-# ].apply(
-#     lambda x: year_end if pd.isna(x) else min(x, year_end)
-# )
-
-# # Create one record per unit per valid day
-# df_installed["DateTime"] = df_installed.apply(
-#     lambda row: pd.date_range(
-#         start=row["StartDate"],
-#         end=row["EndDate"],
-#         freq="D"
-#     ).date,
-#     axis=1
-# )
-
-# df_installed_daily = df_installed.explode("DateTime")
-
-# # Rename capacity column
-# df_installed_daily = df_installed_daily.rename(
-#     columns={
-#         "GenerationUnitInstalledCapacity[MW]": "InstalledCapacity_MW"
-#     }
-# )
-
-# # Aggregate installed capacity by date, area and fuel
-# df_installed_daily = (
-#     df_installed_daily
-#     .groupby(
-#         ["DateTime", "AreaMapCode", "GenerationUnitType"],
-#         as_index=False
-#     )["InstalledCapacity_MW"]
-#     .sum(min_count=1)
-# )
-
-# print(df_installed_daily.head())
-
-
-
-
-# # Merge available and installed capacity
-# df_af = df_available.merge(
-#     df_installed_daily,
-#     on=["DateTime", "AreaMapCode", "GenerationUnitType"],
-#     how="left"
-# )
-
-# # Calculate availability factor (%)
-# df_af["AF_Percent"] = (
-#     df_af["AvailableCapacity_MW"]
-#     .div(df_af["InstalledCapacity_MW"].where(
-#         df_af["InstalledCapacity_MW"] > 0
-#     ))
-#     .mul(100)
-# )
-
-# # Round results
-# df_af["AF_Percent"] = df_af["AF_Percent"].round(2)
-
-# # Arrange columns
-# df_af = df_af[
-#     [
-#         "DateTime",
-#         "AreaMapCode",
-#         "GenerationUnitType",
-#         "AvailableCapacity_MW",
-#         "InstalledCapacity_MW",
-#         "AF_Percent"
-#     ]
-# ].sort_values(
-#     ["AreaMapCode", "GenerationUnitType", "DateTime"]
-# )
-
-# # Create column names in Fuel_Area format
-# df_af["Fuel_Area"] = (
-#     df_af["GenerationUnitType"] + "_" + df_af["AreaMapCode"]
-# )
-
-# # Pivot AF values into wide format
-# df_af_final = (
-#     df_af.pivot(
-#         index="DateTime",
-#         columns="Fuel_Area",
-#         values="AF_Percent"
-#     )
-#     .reset_index()
-# )
-
-# # Remove columns index name
-# df_af_final.columns.name = None
-
-# # Sort columns by area code
-# df_af_final = df_af_final[
-#     ["DateTime"] +
-#     sorted(
-#         [col for col in df_af_final.columns if col != "DateTime"],
-#         key=lambda col: col.rsplit("_", 1)[1]
-#     )
-# ]
-
-# # Save output
-# df_af_final.to_csv(
-#     output_folder / "ENTSOE_2025_Daily_Availability_Factor.csv",
-#     index=False
-# )
-
-# print(df_af_final.head())
-# print("Final AF shape:", df_af_final.shape)
