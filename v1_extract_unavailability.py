@@ -1,3 +1,4 @@
+
 import os
 import io
 import zipfile
@@ -5,6 +6,21 @@ import requests
 import pandas as pd
 
 from dotenv import load_dotenv
+
+
+# =========================================================
+# 0. MAIN CONFIGURATION - CHANGE ONLY THE YEAR HERE
+# =========================================================
+
+YEAR = 2026
+
+# Automatically generated configurations
+YEAR_STR = str(YEAR)
+OUTPUT_FOLDER_NAME = f"ENTSOE_{YEAR_STR}_Data"
+
+OUTAGE_OUTPUT_NAME = f"ENTSOE_{YEAR_STR}_Outages_15.1_ABCD.csv"
+
+EXPECTED_MONTHS = 12
 
 
 # =========================================================
@@ -85,7 +101,6 @@ OUTAGE_FOLDER = (
     "UnavailabilityOfProductionAndGenerationUnits_15.1.A_B_C_D_r3.1/"
 )
 
-
 CAPACITY_FOLDER = (
     "/TP_export/"
     "ProductionAndGenerationUnits_r3.1/"
@@ -163,30 +178,33 @@ capacity_items = list_all_fms_items(CAPACITY_FOLDER)
 
 
 # =========================================================
-# 7. SELECT 2025 OUTAGE FILES
+# 7. SELECT OUTAGE FILES FOR THE SELECTED YEAR
 # =========================================================
 
-outage_2025 = [
+outage_files = [
     item
     for item in outage_items
     if item["type"] == "CSV"
-    and item["name"].startswith("2026_")
+    and item["name"].startswith(f"{YEAR_STR}_")
 ]
 
 
 print("\n" + "=" * 70)
-print("2026 OUTAGE FILES")
+print(f"{YEAR_STR} OUTAGE FILES")
 print("=" * 70)
 
-for item in outage_2025:
+for item in outage_files:
     print(item["name"])
 
-print(f"\nNumber of 2026 outage files found: {len(outage_2025)}")
+print(
+    f"\nNumber of {YEAR_STR} outage files found: "
+    f"{len(outage_files)}"
+)
 
-if len(outage_2025) != 12:
+if len(outage_files) != EXPECTED_MONTHS:
     raise ValueError(
-        f"Expected 12 monthly outage files, "
-        f"but found {len(outage_2025)}."
+        f"Expected {EXPECTED_MONTHS} monthly outage files "
+        f"for {YEAR_STR}, but found {len(outage_files)}."
     )
 
 
@@ -213,7 +231,7 @@ def download_fms_csv(folder, filename):
     response.raise_for_status()
 
     # -----------------------------------------------------
-    # FMS returns ZIP content
+    # FMS RETURNS ZIP CONTENT
     # -----------------------------------------------------
 
     with zipfile.ZipFile(
@@ -236,14 +254,14 @@ def download_fms_csv(folder, filename):
         print(f"CSV inside ZIP: {csv_name}")
 
         # -------------------------------------------------
-        # Read raw bytes
+        # READ RAW BYTES
         # -------------------------------------------------
 
         with z.open(csv_name) as f:
             raw_data = f.read()
 
     # -----------------------------------------------------
-    # Decode CSV
+    # DECODE CSV
     # -----------------------------------------------------
 
     text_data = raw_data.decode(
@@ -252,7 +270,7 @@ def download_fms_csv(folder, filename):
     )
 
     # -----------------------------------------------------
-    # Detect delimiter
+    # DETECT DELIMITER
     # -----------------------------------------------------
 
     first_line = text_data.splitlines()[0]
@@ -276,7 +294,7 @@ def download_fms_csv(folder, filename):
     print(f"Detected delimiter: {repr(delimiter)}")
 
     # -----------------------------------------------------
-    # Read dataframe
+    # READ DATAFRAME
     # -----------------------------------------------------
 
     df = pd.read_csv(
@@ -294,7 +312,7 @@ def download_fms_csv(folder, filename):
 
 OUTPUT_FOLDER = os.path.join(
     BASE_DIR,
-    "ENTSOE_2025_Data"
+    OUTPUT_FOLDER_NAME
 )
 
 os.makedirs(
@@ -304,30 +322,30 @@ os.makedirs(
 
 
 # =========================================================
-# 10. DOWNLOAD 2025 MONTHLY OUTAGES
+# 10. DOWNLOAD MONTHLY OUTAGES
 # =========================================================
 
 print("\n" + "=" * 70)
-print("DOWNLOADING 2026 OUTAGE DATA")
+print(f"DOWNLOADING {YEAR_STR} OUTAGE DATA")
 print("=" * 70)
 
 outage_dfs = []
 
 # Sort files so January -> December
-outage_2025 = sorted(
-    outage_2025,
+outage_files = sorted(
+    outage_files,
     key=lambda x: x["name"]
 )
 
 for i, item in enumerate(
-    outage_2025,
+    outage_files,
     start=1
 ):
 
     filename = item["name"]
 
     print(
-        f"\n[{i}/12] Downloading:"
+        f"\n[{i}/{len(outage_files)}] Downloading:"
     )
 
     print(filename)
@@ -347,38 +365,38 @@ for i, item in enumerate(
 
 
 # =========================================================
-# 11. COMBINE ALL 12 MONTHS
+# 11. COMBINE ALL MONTHS
 # =========================================================
 
-print("\nCombining 12 monthly outage files...")
+print(f"\nCombining {len(outage_dfs)} monthly outage files...")
 
-outage_2025_df = pd.concat(
+outage_df = pd.concat(
     outage_dfs,
     ignore_index=True
 )
 
 print(
-    f"Total 2025 outage rows: "
-    f"{len(outage_2025_df):,}"
+    f"Total {YEAR_STR} outage rows: "
+    f"{len(outage_df):,}"
 )
 
 
 # =========================================================
-# 12. SAVE 2025 OUTAGES
+# 12. SAVE OUTAGES
 # =========================================================
 
 outage_output = os.path.join(
     OUTPUT_FOLDER,
-    "ENTSOE_2026_Outages_15.1_ABCD.csv"
+    OUTAGE_OUTPUT_NAME
 )
 
-outage_2025_df.to_csv(
+outage_df.to_csv(
     outage_output,
     index=False
 )
 
 print(
-    f"\n2026 outage data saved to:\n"
+    f"\n{YEAR_STR} outage data saved to:\n"
     f"{outage_output}"
 )
 
@@ -429,8 +447,9 @@ print(
     f"{capacity_output}"
 )
 
+
 # =========================================================
-# 17. PRINT DATASET INFORMATION
+# 15. PRINT DATASET INFORMATION
 # =========================================================
 
 print("\n" + "=" * 70)
@@ -438,9 +457,9 @@ print("DATASET SUMMARY")
 print("=" * 70)
 
 print(
-    f"\n2025 Outages:"
-    f"\nRows    : {len(outage_2025_df):,}"
-    f"\nColumns : {len(outage_2025_df.columns)}"
+    f"\n{YEAR_STR} Outages:"
+    f"\nRows    : {len(outage_df):,}"
+    f"\nColumns : {len(outage_df.columns)}"
 )
 
 print(
@@ -449,15 +468,16 @@ print(
     f"\nColumns : {len(capacity_df.columns)}"
 )
 
+
 # =========================================================
-# 18. PRINT COLUMNS
+# 16. PRINT COLUMNS
 # =========================================================
 
 print("\n" + "=" * 70)
-print("2025 OUTAGE COLUMNS")
+print(f"{YEAR_STR} OUTAGE COLUMNS")
 print("=" * 70)
 
-for col in outage_2025_df.columns:
+for col in outage_df.columns:
     print(col)
 
 
@@ -468,16 +488,17 @@ print("=" * 70)
 for col in capacity_df.columns:
     print(col)
 
+
 # =========================================================
-# 19. DISPLAY FIRST 5 ROWS
+# 17. DISPLAY FIRST 5 ROWS
 # =========================================================
 
 print("\n" + "=" * 70)
-print("2025 OUTAGE SAMPLE")
+print(f"{YEAR_STR} OUTAGE SAMPLE")
 print("=" * 70)
 
 print(
-    outage_2025_df.head()
+    outage_df.head()
 )
 
 
@@ -489,8 +510,9 @@ print(
     capacity_df.head()
 )
 
+
 # =========================================================
-# 20. FINAL MESSAGE
+# 18. FINAL MESSAGE
 # =========================================================
 
 print("\n" + "=" * 70)
